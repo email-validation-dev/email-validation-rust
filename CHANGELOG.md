@@ -3,6 +3,13 @@
 All notable changes to the Rust SDK are listed here. The SDK follows [Semantic Versioning](https://semver.org): a new
 vocabulary value, option or operation is a minor release; a removed or renamed public item is a major one.
 
+## [1.2.1] - 2026-12-30
+
+### Fixed
+
+- The README's example of a check looks at the action before the status. Before, it called a known spam trap or
+  frequent complainer (`valid` with the action `remove`) deliverable. Only the version number changes in the code.
+
 ## [1.2.0] - 2026-12-28
 
 ### Added

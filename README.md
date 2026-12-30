@@ -122,9 +122,10 @@ async fn check(client: &Client) -> Result<(), email_validation::Error> {
         .timeout(10)               // seconds the service may spend, 5-15 (server default 10)
         .fresh(true);              // skip results reused from a recent check
     let result = client.validate_with("catch_all@sandbox.email-validation.org", options).await?;
-    match (&result.status, &result.action) {
-        (Status::Valid, _) => println!("deliverable"),
-        (_, Action::Remove) => println!("remove {}", result.email),
+    match (&result.action, &result.status) {
+        // the action first: a known spam trap is `valid` too
+        (Action::Remove, _) => println!("remove {}", result.email),
+        (_, Status::Valid) => println!("deliverable"),
         _ => println!("{}: {}", result.status, result.reason),
     }
     println!("credits used: {}, request {}", result.credits_used, result.request_id);
