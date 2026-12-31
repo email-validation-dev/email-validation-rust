@@ -16,7 +16,7 @@ use crate::transport::{
     Clock, HttpRequest, HttpResponse, Method, ResponseBody, Sleeper, SystemClock, TokioSleeper, Transport,
     TransportError,
 };
-use crate::util::{backoff, encode_component, is_request_id, parse_retry_after, shares_key};
+use crate::util::{backoff, encode_component, is_request_id, parse_retry_after, quotes_request};
 
 /// Default per-attempt timeout (30 s; a check may take up to 15 s on our side).
 pub const DEFAULT_TIMEOUT: Duration = Duration::from_secs(30);
@@ -440,15 +440,15 @@ impl Client {
         err.without_key(&self.inner.api_key)
     }
 
-    /// Whether `text` holds a run of the key ([`shares_key`]): such a text never goes into an error.
-    pub(crate) fn quotes_key(&self, text: &str) -> bool {
-        shares_key(text, &self.inner.api_key)
+    /// Whether `text` quotes the key or an address ([`quotes_request`]): such a text never goes into an error.
+    pub(crate) fn quotes_request(&self, text: &str) -> bool {
+        quotes_request(text, &self.inner.api_key)
     }
 
-    /// `value` when it is a request id of our shape that holds no run of the key.
+    /// `value` when it is a request id of our shape that quotes neither the key nor an address.
     fn own_request_id(&self, value: Option<&str>) -> Option<String> {
         value
-            .filter(|id| is_request_id(id) && !self.quotes_key(id))
+            .filter(|id| is_request_id(id) && !self.quotes_request(id))
             .map(str::to_owned)
     }
 
@@ -663,10 +663,10 @@ impl Client {
                     return Err(Error::new(ErrorKind::Connection, 0, code, message).with_source(source));
                 }
             };
-            // a header that quotes the key is dropped: a request id goes into errors
+            // a header that quotes the key or an address is dropped: a request id goes into errors
             response
                 .headers
-                .retain(|(_, value)| !shares_key(value, &self.inner.api_key));
+                .retain(|(_, value)| !quotes_request(value, &self.inner.api_key));
             if (200..300).contains(&response.status) || pass == Some(response.status) {
                 if call.accept == CSV && (200..300).contains(&response.status) && media_type(&response) != CSV {
                     return Err(not_csv(&response, self.request_id(&response))); // dropped unread
@@ -697,7 +697,7 @@ impl Client {
     }
 
     /// Builds the typed error of a non-2xx answer (its body is already buffered). A message or request id that quotes
-    /// the key (a proxy in front of the API can repeat the request) is left out.
+    /// the key or an address (a proxy in front of the API can repeat the request) is left out.
     pub(crate) fn to_error(&self, response: HttpResponse) -> Error {
         let status = response.status;
         let header_request_id = self.request_id(&response);
@@ -717,11 +717,11 @@ impl Client {
         let error = match api_error {
             Some(e) => {
                 let code = e.get("code").and_then(Value::as_str).unwrap_or_default();
-                // a message that quotes the key (a proxy echoing the Authorization header) is not kept
+                // a message that quotes the key or an address (a proxy echoing the request) is not kept
                 let message = e
                     .get("message")
                     .and_then(Value::as_str)
-                    .filter(|text| !self.quotes_key(text))
+                    .filter(|text| !self.quotes_request(text))
                     .unwrap_or(code);
                 Error::new(kind, status, code, message)
             }

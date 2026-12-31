@@ -118,9 +118,10 @@ impl Error {
         self
     }
 
-    /// The parser's error as the source, unless it quotes the key: its text holds the value it could not read.
+    /// The parser's error as the source, unless it quotes the key or an address: its text holds the value it could not
+    /// read.
     pub(crate) fn with_parser_error(self, err: serde_json::Error, key: &str) -> Self {
-        if crate::util::shares_key(&err.to_string(), key) {
+        if crate::util::quotes_request(&err.to_string(), key) {
             return self;
         }
         self.with_source(err)

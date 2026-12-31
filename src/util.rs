@@ -189,6 +189,12 @@ pub(crate) fn shares_key(text: &str, key: &str) -> bool {
     key.windows(RUN).any(|run| text.windows(RUN).any(|w| w == run))
 }
 
+/// `true` when `text` holds the key ([`shares_key`]) or an address (an `@`, or the `%40` a URL has for it): a proxy in
+/// front of the API can answer with the request it saw, and an error's text ends in logs.
+pub(crate) fn quotes_request(text: &str, key: &str) -> bool {
+    text.contains('@') || text.contains("%40") || shares_key(text, key)
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

@@ -257,7 +257,7 @@ impl TransportError {
                 parts.push(part);
             }
         }
-        if crate::util::shares_key(&parts.join("\n"), key) {
+        if crate::util::quotes_request(&parts.join("\n"), key) {
             return stand_in;
         }
         for part in &mut parts {
@@ -271,7 +271,7 @@ impl TransportError {
             _ => parts.concat(),
         };
         // The text kept is checked as well, as it stands.
-        if crate::util::shares_key(&text, key) {
+        if crate::util::quotes_request(&text, key) {
             return stand_in;
         }
         stand_in.source = Some(Box::new(DescribedCause(text)));
